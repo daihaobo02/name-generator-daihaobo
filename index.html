@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 起名平台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f2f4f8;
+      color: #1f2937;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { font-size: 1.8rem; margin-bottom: 8px; }
+    header p { color: #6b7280; font-size: 0.95rem; }
+
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    label { display: block; font-size: 0.9rem; color: #374151; margin-bottom: 6px; }
+    textarea, select {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+    .row > div { flex: 1; min-width: 180px; }
+
+    button {
+      margin-top: 16px;
+      background: #4f46e5;
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:disabled { background: #a5a3f3; cursor: not-allowed; }
+
+    .result {
+      margin-top: 16px;
+      white-space: pre-wrap;
+      line-height: 1.7;
+      font-size: 0.95rem;
+      min-height: 60px;
+      color: #111827;
+    }
+    .placeholder { color: #9ca3af; }
+
+    .history-item {
+      border-top: 1px solid #eef0f4;
+      padding: 12px 0;
+    }
+    .history-item:first-child { border-top: 0; }
+    .history-meta { font-size: 0.82rem; color: #6b7280; margin-bottom: 6px; }
+    .history-req { font-weight: 600; margin-bottom: 4px; }
+    .history-result { white-space: pre-wrap; font-size: 0.9rem; color: #374151; line-height: 1.6; }
+    .empty { color: #9ca3af; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI 起名平台</h1>
+      <p>输入起名需求，选择模型与风格，AI 流式生成 3 组名字方案及寓意</p>
+    </header>
+
+    <div class="card">
+      <label for="requirement">起名需求</label>
+      <textarea id="requirement" placeholder="例如：男孩、国风、简约，希望寓意沉稳大气"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="style">起名风格</label>
+          <select id="style">
+            <option value="">不限</option>
+            <option value="国风">国风</option>
+            <option value="现代简约">现代简约</option>
+            <option value="英文名字">英文名字</option>
+          </select>
+        </div>
+        <div>
+          <label for="model">选择模型</label>
+          <select id="model">
+            <option value="doubao">豆包（火山方舟）</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="qwen">通义千问</option>
+            <option value="kimi">Kimi</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="generateBtn" type="button">生成名字方案</button>
+
+      <div class="result" id="result"><span class="placeholder">生成结果将在这里逐字显示…</span></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:1.1rem;margin-bottom:12px;">起名历史</h2>
+      <div id="history"><span class="empty">加载中…</span></div>
+    </div>
+  </div>
+
+  <script>
+    const requirementEl = document.getElementById('requirement');
+    const styleEl = document.getElementById('style');
+    const modelEl = document.getElementById('model');
+    const btn = document.getElementById('generateBtn');
+    const resultEl = document.getElementById('result');
+    const historyEl = document.getElementById('history');
+
+    function renderHistory(list) {
+      if (!list || !list.length) {
+        historyEl.innerHTML = '<span class="empty">暂无起名历史</span>';
+        return;
+      }
+      historyEl.innerHTML = list.map(function (h) {
+        const time = h.created_at ? new Date(h.created_at).toLocaleString() : '';
+        return '<div class="history-item">' +
+          '<div class="history-meta">' + escapeHtml(h.model_name) + ' · ' + escapeHtml(time) + '</div>' +
+          '<div class="history-req">需求：' + escapeHtml(h.user_requirement) + '</div>' +
+          '<div class="history-result">' + escapeHtml(h.name_result) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        renderHistory(Array.isArray(data) ? data : []);
+      } catch (e) {
+        historyEl.innerHTML = '<span class="empty">历史记录加载失败</span>';
+      }
+    }
+
+    btn.addEventListener('click', async function () {
+      const requirement = requirementEl.value.trim();
+      if (!requirement) {
+        alert('请输入起名需求');
+        return;
+      }
+      btn.disabled = true;
+      resultEl.innerHTML = '';
+      let acc = '';
+
+      try {
+        const res = await fetch('/api/name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requirement: requirement,
+            style: styleEl.value,
+            model: modelEl.value,
+          }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          resultEl.textContent = '出错了：' + (err.error || res.status);
+          btn.disabled = false;
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith('data:')) continue;
+            const data = t.slice(5).trim();
+            if (data === '[DONE]') continue;
+            let parsed;
+            try { parsed = JSON.parse(data); } catch (e) { continue; }
+            if (parsed.error) { acc += '\n' + parsed.error; }
+            if (parsed.content) { acc += parsed.content; }
+            resultEl.textContent = acc;
+          }
+        }
+        loadHistory();
+      } catch (e) {
+        resultEl.textContent = '请求失败：' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>
