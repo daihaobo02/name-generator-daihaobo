@@ -1,0 +1,13 @@
+{
+  "name": "name-generator",
+  "version": "1.0.0",
+  "description": "练习三：AI 起名平台（Vercel Serverless 函数 + Supabase + 多模型流式输出）",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4"
+  }
+}
